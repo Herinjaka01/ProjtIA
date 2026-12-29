@@ -1,5 +1,5 @@
 // Responsable : Herinjaka
-// Telechargement et preparation des donnees NASA POWER (1990-2024).
+// preparation des donnees NASA POWER
 
 export const URL_NASA_POWER = "https://power.larc.nasa.gov/api/temporal/monthly/point";
 export const ANNEE_DEBUT = 1990;
@@ -132,7 +132,6 @@ function grouperAvantCoupure(
 ): Map<string, number[]> {
   const groupes = new Map<string, number[]>();
   for (const obs of observations) {
-    // Les references ne doivent jamais utiliser les annees de test.
     if (obs.annee > anneeCoupure) continue;
     const cle = cleNormale(obs.localite, obs.mois);
     const liste = groupes.get(cle) ?? [];
@@ -157,7 +156,6 @@ export function extraireSeriesMensuelles(localite: string, charge: ChargeJsonNas
     if (!/^\d{6}$/.test(cleDate)) continue;
     const annee = Number(cleDate.slice(0, 4));
     const mois = Number(cleDate.slice(4, 6));
-    // NASA POWER inclut un mois 13 pour le resume annuel.
     if (annee < ANNEE_DEBUT || annee > ANNEE_FIN || mois < 1 || mois > 12) continue;
 
     const temperature = temps[cleDate];
@@ -165,7 +163,6 @@ export function extraireSeriesMensuelles(localite: string, charge: ChargeJsonNas
     if ([pluieJour, temperature, humidite].some((v) => typeof v !== "number" || !Number.isFinite(v) || v === VALEUR_MANQUANTE_NASA)) {
       continue;
     }
-    // PRECTOTCORR est en mm/jour : conversion en cumul mensuel.
     lignes.push({ localite, annee, mois, pluie_mm: Math.max(0, pluieJour * joursDansMois(annee, mois)), temperature, humidite });
   }
 
