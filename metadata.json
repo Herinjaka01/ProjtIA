@@ -1,0 +1,6 @@
+{
+  "name": "Sécheresse Grand Sud",
+  "description": "Prévision du risque de déficit pluviométrique mensuel pour six localités du Grand Sud de Madagascar à partir des données NASA POWER.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
