@@ -1,13 +1,12 @@
 # Climat Madagascar
 
-Application web d'etude pour estimer le risque climatique mensuel (deficit de pluie, exces de pluie, mois chaud) sur 11 villes de Madagascar et le risque de passage cyclonique a moins de 300 km sous 120 h. Aucune base de donnees n'est utilisee : les modeles entraines sont enregistres dans `modeles_web/`.
+c'est une Application web pour estimer le risque climatique mensuel (deficit de pluie, exces de pluie, mois chaud) sur les 11 villes de Madagascar et le risque de passage cyclonique a moins de 300 km sous 120 h
 
 ## Fonctions de l'application
 
-- **Prevision** (`src/components/VuePrediction.tsx`) : saisie de la ville, du mois, des 3 derniers cumuls de pluie (mm), temperature (C) et humidite (%), graphique de pluie annuelle, calcul du risque et comparaison a la normale mensuelle.
-- **Resultats** (`src/components/VueModeles.tsx`) : tableau comparatif des modeles (deficit), courbe ROC, tableau des cyclones sans defilement horizontal, detail par ville replie, exces de pluie et mois chaud replies.
-- **Cyclones** (`src/components/VueCyclones.tsx`) : saisie de la ville, du mois, de la position actuelle et 12 h avant (degres), du vent (km/h converti en noeuds), et estimation a droite.
-- **Retours utilisateur** (`src/components/RetourUtilisateur.tsx`) : squelettes de chargement, erreurs sous chaque champ, effacement de l'ancien resultat si une valeur change, modale centree floutee (`Prevision prete` / `Calcul impossible`), `aria-live` et `prefers-reduced-motion` (`src/index.css`).
+- **Prevision** : saisie de la ville, du mois, des 3 derniers cumuls de pluie (en mm), temperature (rn C) et humidite (en %), graphique de pluie annuelle, calcul du risque et comparaison a la normale mensuelle.
+- **Resultats** : tableau comparatif des modeles (deficit), courbe ROC, tableau des cyclones, detail par ville replie, exces de pluie et mois chaud replies.
+- **Cyclones**: saisie de la ville, du mois, de la position actuelle et 12 h avant ( en degres), du vent (km/h converti en noeuds), et estimation a droite.
 
 ## Technologies et versions
 
