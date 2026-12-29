@@ -1,4 +1,4 @@
-// Responsable : Francia
+// Responsable : Herinjaka
 // Page Prévision : formulaire, graphique annuel, résultat court et modale de retour.
 
 import { useCallback, useState, type FormEvent } from "react";

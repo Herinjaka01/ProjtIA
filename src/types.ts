@@ -1,4 +1,4 @@
-// Responsable : Francia
+// Responsable : Herinjaka
 // Types partagés côté interface et formatage français des décimales.
 
 export const fmt = (valeur: number, decimales = 1): string => valeur.toFixed(decimales).replace(".", ",");

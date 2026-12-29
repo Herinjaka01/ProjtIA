@@ -48,9 +48,9 @@ En Production : `npm start` execute `node server.ts` (`package.json`).
 
 ## Equipes et Tache
 
-- Herinjaka : `lib/donnees.ts` (donnees NASA POWER, nettoyage, normales et seuils `<= 2014`).
+- Herinjaka : `lib/donnees.ts`, `src/types.ts`, `src/components/VuePrediction.tsx` (donnees NASA POWER, nettoyage, normales et seuils `<= 2014`).
 - Angela : `lib/modele.ts`, `src/components/VueModeles.tsx`, `src/components/GraphiquesModeles.tsx` (modeles climat, validation croisee, page Resultats et graphiques SVG).
-- Francia : `server.ts`, `src/App.tsx`, `src/types.ts`, `src/components/VuePrediction.tsx`, `src/components/RetourUtilisateur.tsx` (serveur API, interface, page Prevision et retours utilisateur).
+- Francia : `server.ts`, `src/App.tsx`, `src/components/RetourUtilisateur.tsx`,(serveur API, interface, page Prevision et retours utilisateur).
 - Angelie : `tests/test_serveur.ts`, `tests/test_cyclone.ts`, `README.md`, `.gitignore` (tests automatises et documentation).
 - Fifaliana : `lib/cyclone.ts`, `src/components/VueCyclones.tsx` (donnees IBTrACS, split par cyclone, selection `2009-2014` et page Cyclones).
 
