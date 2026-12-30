@@ -23,3 +23,13 @@ export type ModeleAjuste =
   | { type: "majoritaire"; probabilite: number }
   | { type: "logistique"; moyennes: number[]; ecarts: number[]; poids: number[]; biais: number }
   | { type: "random_forest"; arbres: NoeudArbre[] };
+
+export interface ModeleCibleEntraine { nom_modele: string; modele: ModeleAjuste; seuil_decision: number; metriques: Record<string, MetriquesModele>; taux_positif_test: number; }
+export interface PaquetModele {
+  nom_modele: string; modele: ModeleAjuste; seuil_decision: number;
+  metriques: Record<string, MetriquesModele>; metriques_par_localite: Record<string, MetriquesLocalite>;
+  cibles: Record<CibleClimat, ModeleCibleEntraine>;
+  normales: Record<string, number>; seuils_chaleur: Record<string, number>;
+  historique_par_localite: Record<string, PointPluieLocalite[]>;
+  annee_coupure: number; nb_train: number; nb_test: number; taux_deficit_test: number; date_entrainement: string;
+}
