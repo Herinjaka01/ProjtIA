@@ -50,3 +50,11 @@ function creerRng(graine: number): () => number {
   };
 }
 
+function encoderEntree(e: EntreesUtilisateur): number[] {
+  const { lat, lon } = LOCALITES[e.localite];
+  const v = [e.pluie_m1, e.pluie_m2, e.pluie_m3, e.temperature, e.humidite, lat, lon];
+  for (const loc of NOMS_LOCALITES) v.push(e.localite === loc ? 1 : 0);
+  for (let m = 1; m <= 12; m++) v.push(e.mois === m ? 1 : 0);
+  return v;
+}
+
