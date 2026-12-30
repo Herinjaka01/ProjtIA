@@ -1,4 +1,4 @@
-// Page Cyclones : formulaire, validation, squelettes, résultat à droite et modale de retour.
+// Page Cyclones : formulaire, validation, squelette, résultat à droite et modale de retour.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { fmt, type EtatCyclone, type ResultatCyclone } from "../types.ts";
@@ -89,7 +89,7 @@ export default function VueCyclones() {
 
       {etat && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <form onSubmit={predire} noValidate className="space-y-4 lg:col-span-5">
+          <form onSubmit={predire} noValidate className="space-y-4 lg:col-span-6">
             <div className="space-y-4 rounded-lg border border-line bg-surface p-5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
