@@ -235,5 +235,83 @@ export function choisirSeuilEquilibre(yVal: number[], probasVal: number[]): numb
   return meilleurSeuil;
 }
 
+export function calculerMetriques(y: number[], probas: number[], seuil = 0.5): MetriquesModele {
+  const matrice = compterMatrice(y, probas.map((p) => (p >= seuil ? 1 : 0)));
+  return {
+    auc: calculerAuc(y, probas),
+    rappel: matrice.vp + matrice.fn > 0 ? matrice.vp / (matrice.vp + matrice.fn) : 0,
+    precision: matrice.vp + matrice.fp > 0 ? matrice.vp / (matrice.vp + matrice.fp) : 0,
+    seuil_decision: seuil, matrice, roc: calculerCourbeRoc(y, probas),
+  };
+}
 
+function calculerHistoriqueParLocalite(observations: ObservationMensuelle[], normales: Record<string, number>) {
+  const parLoc = new Map<string, Map<number, number>>();
+  for (const obs of observations) {
+    let carte = parLoc.get(obs.localite);
+    if (!carte) parLoc.set(obs.localite, (carte = new Map()));
+    carte.set(obs.annee, (carte.get(obs.annee) ?? 0) + obs.pluie_mm);
+  }
+  const resultat: Record<string, PointPluieLocalite[]> = {};
+  for (const loc of NOMS_LOCALITES) {
+    let normaleAnnuelle = 0;
+    for (let m = 1; m <= 12; m++) normaleAnnuelle += obtenirNormale(normales, loc, m) ?? 0;
+    resultat[loc] = Array.from(parLoc.get(loc)?.entries() ?? [])
+      .sort((a, b) => a[0] - b[0])
+      .map(([annee, pluie_totale_mm]) => ({ annee, pluie_totale_mm, normale_annuelle_mm: normaleAnnuelle }));
+  }
+  return resultat;
+}
+
+function entrainerCible(train: ExempleSupervise[], test: ExempleSupervise[], cible: CibleClimat): ModeleCibleEntraine {
+  const xTrain = train.map(encoderEntree), yTrain = train.map((r) => r[cible]);
+  const xTest = test.map(encoderEntree), yTest = test.map((r) => r[cible]);
+  const anneesTrain = Array.from(new Set(train.map((r) => r.annee_cible))).sort((a, b) => a - b);
+  const nbPlis = Math.min(5, anneesTrain.length);
+  const aVal = nbPlis >= 3 && train.length >= 60;
+
+  const fabriques: Array<[string, (X: number[][], y: number[]) => ModeleAjuste, boolean]> = [
+    ["Classe majoritaire", (_X, y) => entrainerMajoritaire(y), false],
+    ["Régression logistique", (X, y) => entrainerLogistique(X, y, 7, true), true],
+    ["Random Forest", (X, y) => entrainerRandomForest(X, y, 80, true), true],
+  ];
+
+  const metriques: Record<string, MetriquesModele> = {};
+  let meilleurNom = fabriques[0][0], meilleurModele = entrainerMajoritaire(yTrain), meilleurSeuil = 0.5, meilleurScore = -1;
+
+  for (const [nom, construire, optimiserSeuil] of fabriques) {
+    let seuil = 0.5;
+    if (optimiserSeuil && aVal) {
+      const yOof: number[] = [], pOof: number[] = [];
+      for (let pli = 0; pli < nbPlis; pli++) {
+        const anneesVal = new Set(anneesTrain.filter((_, idx) => idx % nbPlis === pli));
+        const subTrain = train.filter((r) => !anneesVal.has(r.annee_cible));
+        const subVal = train.filter((r) => anneesVal.has(r.annee_cible));
+        if (subTrain.length < 10 || subVal.length === 0) continue;
+        const mPli = construire(subTrain.map(encoderEntree), subTrain.map((r) => r[cible]));
+        for (const r of subVal) { yOof.push(r[cible]); pOof.push(predireProba(mPli, encoderEntree(r))); }
+      }
+      if (yOof.length > 0) seuil = choisirSeuilEquilibre(yOof, pOof);
+    }
+    const modele = construire(xTrain, yTrain);
+    const m = calculerMetriques(yTest, xTest.map((x) => predireProba(modele, x)), seuil);
+    metriques[nom] = m;
+    if ((m.auc ?? -1) > meilleurScore) {
+      meilleurScore = m.auc ?? -1; meilleurNom = nom; meilleurModele = modele; meilleurSeuil = seuil;
+    }
+  }
+  return { nom_modele: meilleurNom, modele: meilleurModele, seuil_decision: meilleurSeuil, metriques, taux_positif_test: yTest.reduce<number>((a, b) => a + b, 0) / yTest.length };
+}
+
+export function entrainerDepuisObservations(observations: ObservationMensuelle[], anneeCoupure = ANNEE_COUPURE): PaquetModele {
+  const { jeu, normales, seuilsChaleur } = preparerJeuSupervise(observations, anneeCoupure);
+  const train = jeu.filter((r) => r.annee_cible <= anneeCoupure);
+  const test = jeu.filter((r) => r.annee_cible > anneeCoupure);
+  if (train.length === 0 || test.length === 0) throw new Error("Découpage temporel invalide : entraînement ou test vide.");
+
+  const cibles: Record<CibleClimat, ModeleCibleEntraine> = {
+    deficit: entrainerCible(train, test, "deficit"),
+    exces: entrainerCible(train, test, "exces"),
+    chaud: entrainerCible(train, test, "chaud"),
+  };
 
