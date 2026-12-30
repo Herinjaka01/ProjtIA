@@ -35,3 +35,34 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
     { cle: "temperature", label: "Température", unite: "°C", min: etat.bornes.temperature?.min ?? -5, max: etat.bornes.temperature?.max ?? 55 },
     { cle: "humidite", label: "Humidité", unite: "%", min: etat.bornes.humidite?.min ?? 0, max: etat.bornes.humidite?.max ?? 100 },
   ];
+
+  
+  function modifierMesure(cle: string, val: string) {
+    setMesures((prev) => ({ ...prev, [cle]: val }));
+    setResultat(null);
+    setErreursChamps((prev) => { if (!(cle in prev)) return prev; const c = { ...prev }; delete c[cle]; return c; });
+  }
+
+  async function soumettre(event: FormEvent) {
+    event.preventDefault();
+    setResultat(null);
+    const { nombres, erreurs } = validerNombres(champs, mesures);
+    if (Object.keys(erreurs).length > 0) { setErreursChamps(erreurs); return; }
+    setErreursChamps({});
+    setChargement(true);
+    try {
+      const res = await fetch("/api/predire", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ localite, mois, ...nombres }),
+      });
+      const charge = (await res.json()) as ResultatPrediction & { erreur?: string };
+      if (!res.ok) {
+        setModal({ type: "erreur", message: "Calcul impossible", detail: charge.erreur ?? "La prévision n'a pas pu être calculée." });
+        return;
+      }
+      setResultat(charge);
+      setModal({ type: "succes", message: "Prévision prête" });
+    } catch {
+      setModal({ type: "erreur", message: "Calcul impossible", detail: "Impossible de contacter le serveur. Réessayez." });
+    } finally { setChargement(false); }
+  }
