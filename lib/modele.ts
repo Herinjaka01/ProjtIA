@@ -112,3 +112,24 @@ export function entrainerLogistique(X: number[][], y: number[], nbNum: number, e
   return { type: "logistique", moyennes, ecarts, poids, biais };
 }
 
+function construireArbre(
+  X: number[][], y: number[], poidsEx: number[], indices: number[],
+  profondeur: number, profondeurMax: number, minFeuille: number, rng: () => number
+): NoeudArbre {
+  const n = indices.length;
+  let posW = 0, totalW = 0;
+  for (const idx of indices) { totalW += poidsEx[idx]; if (y[idx] === 1) posW += poidsEx[idx]; }
+  const proba = totalW > 0 ? posW / totalW : 0;
+  if (profondeur >= profondeurMax || n < minFeuille * 2 || posW <= 0 || posW >= totalW) return { feuille: true, proba };
+
+  const d = X[0].length, nbCols = Math.max(1, Math.floor(Math.sqrt(d)));
+  const pool = Array.from({ length: d }, (_, k) => k);
+  const candidates: number[] = [];
+  for (let k = 0; k < nbCols; k++) {
+    const pick = k + Math.floor(rng() * (d - k));
+    [pool[k], pool[pick]] = [pool[pick], pool[k]];
+    candidates.push(pool[k]);
+  }
+
+
+
