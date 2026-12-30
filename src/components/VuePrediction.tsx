@@ -34,7 +34,7 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
     { cle: "temperature", label: "Température", unite: "°C", min: etat.bornes.temperature?.min ?? -5, max: etat.bornes.temperature?.max ?? 55 },
     { cle: "humidite", label: "Humidité", unite: "%", min: etat.bornes.humidite?.min ?? 0, max: etat.bornes.humidite?.max ?? 100 },
   ];
-  
+
   function modifierMesure(cle: string, val: string) {
     setMesures((prev) => ({ ...prev, [cle]: val }));
     setResultat(null);
@@ -90,7 +90,7 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
               </div>
               <div>
                 <label htmlFor="mois" className="block text-xs font-medium text-ink-muted">Mois</label>
-                <select id="mois" value={moiss} onChange={(e) => { setMois(Number(e.target.value)); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
+                <select id="mois" value={mois} onChange={(e) => { setMois(Number(e.target.value)); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
                   {etat.mois.map((nom, i) => <option key={nom} value={i + 1}>{nom}</option>)}
                 </select>
               </div>
@@ -132,4 +132,4 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
     </section>
   );
 }
-  
+
