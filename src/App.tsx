@@ -1,6 +1,3 @@
-// Responsable : Francia
-// Coquille sobre sans pied de page ni icône, trois onglets alignés avec le contenu (max-w-6xl).
-
 import { useEffect, useState } from "react";
 import VuePrediction from "./components/VuePrediction.tsx";
 import VueModeles from "./components/VueModeles.tsx";
@@ -16,28 +13,45 @@ const ONGLETS: ReadonlyArray<{ id: Onglet; label: string }> = [
   { id: "cyclones", label: "Cyclones" },
 ];
 
+const STYLE_FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+function lireOnglet(): Onglet {
+  const ancre = window.location.hash.slice(1);
+  return ONGLETS.find((item) => item.id === ancre)?.id ?? "prediction";
+}
+
+function ouvrirOnglet(id: Onglet) {
+  window.location.hash = id;
+}
+
 export default function App() {
-  const [onglet, setOnglet] = useState<Onglet>("prediction");
+  const [onglet, setOnglet] = useState<Onglet>(lireOnglet);
   const [etat, setEtat] = useState<EtatServeur | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
-    let actif = true;
-    fetch("/api/etat")
+    const suivreAdresse = () => setOnglet(lireOnglet());
+    window.addEventListener("hashchange", suivreAdresse);
+    return () => window.removeEventListener("hashchange", suivreAdresse);
+  }, []);
+
+  useEffect(() => {
+    const controleur = new AbortController();
+    setErreur(null);
+    fetch("/api/etat", { signal: controleur.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error("Erreur de chargement");
         return (await res.json()) as EtatServeur;
       })
-      .then((data) => {
-        if (actif) setEtat(data);
-      })
+      .then(setEtat)
       .catch(() => {
-        if (actif) setErreur("Impossible de charger l'état du service. Rechargez la page.");
+        if (!controleur.signal.aborted) setErreur("Impossible de charger l'état du service.");
       });
-    return () => {
-      actif = false;
-    };
-  }, []);
+    return () => controleur.abort();
+  }, [essai]);
+
+  const attendEtat = onglet !== "cyclones";
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -45,11 +59,7 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <a
             href="#prediction"
-            onClick={(e) => {
-              e.preventDefault();
-              setOnglet("prediction");
-            }}
-            className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-ink sm:text-lg"
+            className={`shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-ink sm:text-lg ${STYLE_FOCUS}`}
           >
             Climat Madagascar
           </a>
@@ -62,8 +72,8 @@ export default function App() {
                   key={item.id}
                   type="button"
                   aria-current={actif ? "page" : undefined}
-                  onClick={() => setOnglet(item.id)}
-                  className={`shrink-0 whitespace-nowrap border-b-2 pb-1 text-sm font-semibold cursor-pointer ${
+                  onClick={() => ouvrirOnglet(item.id)}
+                  className={`shrink-0 whitespace-nowrap border-b-2 pb-1 text-sm font-semibold cursor-pointer ${STYLE_FOCUS} ${
                     actif
                       ? "border-accent text-accent"
                       : "border-transparent text-ink-muted hover:text-ink"
@@ -78,19 +88,26 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        {erreur && (
+        {attendEtat && erreur && (
           <div
             role="alert"
             className="rounded-lg border border-danger-line bg-danger-bg p-4 text-sm text-danger"
           >
-            {erreur}
+            <p>{erreur}</p>
+            <button
+              type="button"
+              onClick={() => setEssai((n) => n + 1)}
+              className={`mt-2 font-semibold underline cursor-pointer ${STYLE_FOCUS}`}
+            >
+              Réessayer
+            </button>
           </div>
         )}
 
-        {!erreur && !etat && <SquelettePage />}
+        {attendEtat && !erreur && !etat && <SquelettePage />}
 
         {etat && onglet === "prediction" && (
-          <VuePrediction etat={etat} ouvrirModeles={() => setOnglet("modeles")} />
+          <VuePrediction etat={etat} ouvrirModeles={() => ouvrirOnglet("modeles")} />
         )}
         {etat && onglet === "modeles" && (
           <VueModeles etat={etat} onEtatMisAJour={setEtat} />
