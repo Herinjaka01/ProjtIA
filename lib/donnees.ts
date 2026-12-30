@@ -91,3 +91,157 @@ function decalerDate(annee: number, mois: number, decalage: number): [number, nu
   const total = annee * 12 + (mois - 1) + decalage;
   return [Math.floor(total / 12), (((total % 12) + 12) % 12) + 1];
 }
+
+
+function centile(valeurs: number[], p: number): number {
+  const t = [...valeurs].sort((a, b) => a - b);
+  if (t.length === 1) return t[0];
+  const pos = (t.length - 1) * p;
+  const bas = Math.floor(pos);
+  const haut = Math.ceil(pos);
+  return t[bas] + (t[haut] - t[bas]) * (pos - bas);
+}
+
+function grouperAvantCoupure(
+  observations: ObservationMensuelle[],
+  anneeCoupure: number,
+  extraire: (o: ObservationMensuelle) => number,
+  messageVide: string
+): Map<string, number[]> {
+  const groupes = new Map<string, number[]>();
+  for (const obs of observations) {
+    if (obs.annee > anneeCoupure) continue;
+    const cle = cleNormale(obs.localite, obs.mois);
+    const liste = groupes.get(cle) ?? [];
+    liste.push(extraire(obs));
+    groupes.set(cle, liste);
+  }
+  if (groupes.size === 0) throw new Error(messageVide);
+  return groupes;
+}
+
+export function extraireSeriesMensuelles(localite: string, charge: ChargeJsonNasa): ObservationMensuelle[] {
+  const params = charge?.properties?.parameter;
+  const pluies = params?.PRECTOTCORR;
+  const temps = params?.T2M;
+  const hums = params?.RH2M;
+  if (!pluies || !temps || !hums) {
+    throw new ErreurNasaPower(`Reponse NASA POWER incomplete pour ${localite}. Reessayez plus tard.`);
+  }
+
+  const lignes: ObservationMensuelle[] = [];
+  for (const [cleDate, pluieJour] of Object.entries(pluies)) {
+    if (!/^\d{6}$/.test(cleDate)) continue;
+    const annee = Number(cleDate.slice(0, 4));
+    const mois = Number(cleDate.slice(4, 6));
+    if (annee < ANNEE_DEBUT || annee > ANNEE_FIN || mois < 1 || mois > 12) continue;
+
+    const temperature = temps[cleDate];
+    const humidite = hums[cleDate];
+    if ([pluieJour, temperature, humidite].some((v) => typeof v !== "number" || !Number.isFinite(v) || v === VALEUR_MANQUANTE_NASA)) {
+      continue;
+    }
+    lignes.push({ localite, annee, mois, pluie_mm: Math.max(0, pluieJour * joursDansMois(annee, mois)), temperature, humidite });
+  }
+
+  if (lignes.length === 0) {
+    throw new ErreurNasaPower(`Aucune donnee mensuelle exploitable recue de NASA POWER pour ${localite}.`);
+  }
+  return lignes.sort((a, b) => a.annee - b.annee || a.mois - b.mois);
+}
+
+export async function telechargerDonneesNasa(
+  options: { timeoutMs?: number; fetchFn?: typeof fetch } = {}
+): Promise<ObservationMensuelle[]> {
+  const timeoutMs = options.timeoutMs ?? 25000;
+  const fetchFn = options.fetchFn ?? fetch;
+  const resultats = await Promise.all(
+    Object.entries(LOCALITES).map(async ([localite, coord]) => {
+      const url = new URL(URL_NASA_POWER);
+      url.search = new URLSearchParams({
+        parameters: "PRECTOTCORR,T2M,RH2M", community: "AG",
+        longitude: String(coord.lon), latitude: String(coord.lat),
+        start: String(ANNEE_DEBUT), end: String(ANNEE_FIN), format: "JSON",
+      }).toString();
+
+      const controleur = new AbortController();
+      const minuterie = setTimeout(() => controleur.abort(), timeoutMs);
+      try {
+        const res = await fetchFn(url.toString(), { signal: controleur.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return extraireSeriesMensuelles(localite, (await res.json()) as ChargeJsonNasa);
+      } catch {
+        throw new ErreurNasaPower(`Impossible de joindre NASA POWER pour ${localite}. Verifiez la connexion internet puis relancez l'entrainement.`);
+      } finally {
+        clearTimeout(minuterie);
+      }
+    })
+  );
+  return resultats.flat();
+}
+
+
+export function calculerNormales(observations: ObservationMensuelle[], anneeCoupure = ANNEE_COUPURE): Record<string, number> {
+  const groupes = grouperAvantCoupure(observations, anneeCoupure, (o) => o.pluie_mm, "Aucune observation disponible jusqu'a l'annee de coupure pour calculer les normales.");
+  const normales: Record<string, number> = {};
+  for (const [cle, vals] of groupes) normales[cle] = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return normales;
+}
+
+export function calculerSeuilsChaleur(observations: ObservationMensuelle[], anneeCoupure = ANNEE_COUPURE): Record<string, number> {
+  const groupes = grouperAvantCoupure(observations, anneeCoupure, (o) => o.temperature, "Aucune observation disponible jusqu'a l'annee de coupure pour calculer les seuils.");
+  const seuils: Record<string, number> = {};
+  for (const [cle, vals] of groupes) seuils[cle] = centile(vals, CENTILE_CHAUD);
+  return seuils;
+}
+
+export const obtenirValeurMensuelle = (table: Record<string, number>, localite: string, mois: number): number | null => {
+  const val = table[cleNormale(localite, mois)];
+  return typeof val === "number" ? val : null;
+};
+
+export const obtenirNormale = obtenirValeurMensuelle;
+
+export function preparerJeuSupervise(observations: ObservationMensuelle[], anneeCoupure = ANNEE_COUPURE) {
+  const normales = calculerNormales(observations, anneeCoupure);
+  const seuilsChaleur = calculerSeuilsChaleur(observations, anneeCoupure);
+  const parLocalite = new Map<string, Map<string, ObservationMensuelle>>();
+
+  for (const obs of observations) {
+    let carte = parLocalite.get(obs.localite);
+    if (!carte) parLocalite.set(obs.localite, (carte = new Map()));
+    carte.set(`${obs.annee}-${obs.mois}`, obs);
+  }
+
+  const jeu: ExempleSupervise[] = [];
+  for (const [localite, carte] of parLocalite) {
+    const coord = LOCALITES[localite];
+    for (const obs of carte.values()) {
+      const [a1, m1] = decalerDate(obs.annee, obs.mois, -1);
+      const [a2, m2] = decalerDate(obs.annee, obs.mois, -2);
+      const [aSuiv, mSuiv] = decalerDate(obs.annee, obs.mois, 1);
+      const obsM2 = carte.get(`${a1}-${m1}`);
+      const obsM3 = carte.get(`${a2}-${m2}`);
+      const obsSuiv = carte.get(`${aSuiv}-${mSuiv}`);
+      const normaleSuiv = obtenirValeurMensuelle(normales, localite, mSuiv);
+      const seuilChaud = obtenirValeurMensuelle(seuilsChaleur, localite, mSuiv);
+      if (!obsM2 || !obsM3 || !obsSuiv || normaleSuiv === null || seuilChaud === null) continue;
+
+      jeu.push({
+        localite, latitude: coord.lat, longitude: coord.lon,
+        annee: obs.annee, mois: obs.mois, annee_cible: aSuiv, mois_cible: mSuiv,
+        pluie_m1: obs.pluie_mm, pluie_m2: obsM2.pluie_mm, pluie_m3: obsM3.pluie_mm,
+        temperature: obs.temperature, humidite: obs.humidite,
+        normale_cible_mm: normaleSuiv, seuil_chaleur_cible: seuilChaud,
+        deficit: obsSuiv.pluie_mm < SEUIL_DEFICIT * normaleSuiv ? 1 : 0,
+        exces: obsSuiv.pluie_mm > SEUIL_EXCES * normaleSuiv ? 1 : 0,
+        chaud: obsSuiv.temperature > seuilChaud ? 1 : 0,
+      });
+    }
+  }
+
+  if (jeu.length === 0) throw new Error("Jeu de donnees supervise vide apres construction des decalages temporels.");
+  return { jeu, normales, seuilsChaleur };
+}
+
+
