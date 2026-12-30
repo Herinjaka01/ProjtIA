@@ -85,3 +85,30 @@ export function standardiser(X: number[][], nbNum: number) {
 export function entrainerMajoritaire(y: number[]): ModeleAjuste {
   return { type: "majoritaire", probabilite: y.reduce((a, b) => a + b, 0) / y.length >= 0.5 ? 1 : 0 };
 }
+
+export function entrainerLogistique(X: number[][], y: number[], nbNum: number, equilibre = true): ModeleAjuste {
+  const { Xs, moyennes, ecarts } = standardiser(X, nbNum);
+  const n = Xs.length, d = Xs[0].length;
+  const poidsEx = equilibre ? poidsEquilibres(y) : new Array<number>(n).fill(1);
+  const sommePoids = poidsEx.reduce((a, b) => a + b, 0);
+  const poids = new Array<number>(d).fill(0);
+  let biais = 0;
+
+  for (let it = 0; it < 600; it++) {
+    const gradW = new Array<number>(d).fill(0);
+    let gradB = 0;
+    for (let i = 0; i < n; i++) {
+      const xi = Xs[i];
+      let z = biais;
+      for (let j = 0; j < d; j++) z += poids[j] * xi[j];
+      const err = (sigmoide(z) - y[i]) * poidsEx[i];
+      gradB += err;
+      for (let j = 0; j < d; j++) gradW[j] += err * xi[j];
+    }
+    const lr = 0.25 / (1 + 0.002 * it);
+    biais -= (lr * gradB) / sommePoids;
+    for (let j = 0; j < d; j++) poids[j] -= lr * (gradW[j] / sommePoids + (1.0 / n) * poids[j]);
+  }
+  return { type: "logistique", moyennes, ecarts, poids, biais };
+}
+
