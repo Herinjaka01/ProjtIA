@@ -24,6 +24,30 @@ export const LOCALITES: Record<string, { lat: number; lon: number }> = {
   Antsiranana: { lat: -12.2787, lon: 49.2917 },
 };
 
+export const NOMS_LOCALITES = Object.keys(LOCALITES);
+export const NOMS_MOIS = [
+  "Janvier", "Fevrier", "Mars", "Avril", "Mai", "Juin",
+  "Juillet", "Aout", "Septembre", "Octobre", "Novembre", "Decembre",
+];
+
+export const BORNES_ENTREES = {
+  pluie_m1: { min: 0, max: 2000, libelle: "pluie du mois precedent (mm)" },
+  pluie_m2: { min: 0, max: 2000, libelle: "pluie d'il y a 2 mois (mm)" },
+  pluie_m3: { min: 0, max: 2000, libelle: "pluie d'il y a 3 mois (mm)" },
+  temperature: { min: -5, max: 55, libelle: "temperature (C)" },
+  humidite: { min: 0, max: 100, libelle: "humidite relative (%)" },
+} as const;
+
+export interface EntreesUtilisateur {
+  localite: string;
+  mois: number;
+  pluie_m1: number;
+  pluie_m2: number;
+  pluie_m3: number;
+  temperature: number;
+  humidite: number;
+}
+
 export interface ObservationMensuelle {
   localite: string;
   annee: number;
@@ -56,7 +80,6 @@ export class ErreurNasaPower extends Error {
     this.name = "ErreurNasaPower";
   }
 }
-
 
 export function validerEntrees(brut: Record<string, unknown>): EntreesUtilisateur {
   const { localite, mois } = brut;
@@ -91,7 +114,6 @@ function decalerDate(annee: number, mois: number, decalage: number): [number, nu
   const total = annee * 12 + (mois - 1) + decalage;
   return [Math.floor(total / 12), (((total % 12) + 12) % 12) + 1];
 }
-
 
 function centile(valeurs: number[], p: number): number {
   const t = [...valeurs].sort((a, b) => a - b);
@@ -180,7 +202,6 @@ export async function telechargerDonneesNasa(
   return resultats.flat();
 }
 
-
 export function calculerNormales(observations: ObservationMensuelle[], anneeCoupure = ANNEE_COUPURE): Record<string, number> {
   const groupes = grouperAvantCoupure(observations, anneeCoupure, (o) => o.pluie_mm, "Aucune observation disponible jusqu'a l'annee de coupure pour calculer les normales.");
   const normales: Record<string, number> = {};
@@ -243,5 +264,3 @@ export function preparerJeuSupervise(observations: ObservationMensuelle[], annee
   if (jeu.length === 0) throw new Error("Jeu de donnees supervise vide apres construction des decalages temporels.");
   return { jeu, normales, seuilsChaleur };
 }
-
-
