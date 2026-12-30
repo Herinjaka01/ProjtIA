@@ -315,3 +315,22 @@ export function entrainerDepuisObservations(observations: ObservationMensuelle[]
     chaud: entrainerCible(train, test, "chaud"),
   };
 
+ const xTest = test.map(encoderEntree);
+  const metriques_par_localite: Record<string, MetriquesLocalite> = {};
+  for (const loc of NOMS_LOCALITES) {
+    const idx = test.map((r, i) => (r.localite === loc ? i : -1)).filter((i) => i >= 0);
+    if (idx.length === 0) continue;
+    const yLoc = idx.map((i) => test[i].deficit);
+    const mLoc = calculerMetriques(yLoc, idx.map((i) => predireProba(cibles.deficit.modele, xTest[i])), cibles.deficit.seuil_decision);
+    metriques_par_localite[loc] = { auc: mLoc.auc, rappel: mLoc.rappel, precision: mLoc.precision, nb_test: yLoc.length, nb_deficits: yLoc.reduce<number>((a, b) => a + b, 0) };
+  }
+
+  return {
+    nom_modele: cibles.deficit.nom_modele, modele: cibles.deficit.modele,
+    seuil_decision: cibles.deficit.seuil_decision, metriques: cibles.deficit.metriques,
+    metriques_par_localite, cibles, normales, seuils_chaleur: seuilsChaleur,
+    historique_par_localite: calculerHistoriqueParLocalite(observations, normales),
+    annee_coupure: anneeCoupure, nb_train: train.length, nb_test: test.length,
+    taux_deficit_test: cibles.deficit.taux_positif_test, date_entrainement: new Date().toISOString(),
+  };
+}
