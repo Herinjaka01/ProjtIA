@@ -58,3 +58,11 @@ function encoderEntree(e: EntreesUtilisateur): number[] {
   return v;
 }
 
+export function poidsEquilibres(y: number[]): number[] {
+  const n = y.length;
+  const pos = y.reduce<number>((a, b) => a + b, 0);
+  const neg = n - pos;
+  if (pos === 0 || neg === 0) return new Array<number>(n).fill(1);
+  return y.map((v) => (v === 1 ? n / (2 * pos) : n / (2 * neg)));
+}
+
