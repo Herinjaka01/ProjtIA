@@ -131,5 +131,109 @@ function construireArbre(
     candidates.push(pool[k]);
   }
 
+  let meilleureImpurete = giniPondere(posW, totalW), meilleureCol = -1, meilleurSeuil = 0;
+  for (const col of candidates) {
+    const vals = indices.map((i) => X[i][col]).sort((a, b) => a - b);
+    const uniques = vals.filter((v, i) => i === 0 || v !== vals[i - 1]);
+    if (uniques.length <= 1) continue;
+    const pas = Math.max(1, Math.floor(uniques.length / 10));
+    for (let k = 0; k < uniques.length - 1; k += pas) {
+      const seuil = (uniques[k] + uniques[k + 1]) / 2;
+      let nG = 0, wG = 0, posWG = 0;
+      for (const idx of indices) {
+        if (X[idx][col] <= seuil) { nG++; wG += poidsEx[idx]; if (y[idx] === 1) posWG += poidsEx[idx]; }
+      }
+      if (nG < minFeuille || n - nG < minFeuille) continue;
+      const impurete = (wG / totalW) * giniPondere(posWG, wG) + ((totalW - wG) / totalW) * giniPondere(posW - posWG, totalW - wG);
+      if (impurete < meilleureImpurete - 1e-9) { meilleureImpurete = impurete; meilleureCol = col; meilleurSeuil = seuil; }
+    }
+  }
+  if (meilleureCol === -1) return { feuille: true, proba };
+
+  const gaucheIdx: number[] = [], droiteIdx: number[] = [];
+  for (const idx of indices) (X[idx][meilleureCol] <= meilleurSeuil ? gaucheIdx : droiteIdx).push(idx);
+  return {
+    feuille: false, proba, colonne: meilleureCol, seuil: meilleurSeuil,
+    gauche: construireArbre(X, y, poidsEx, gaucheIdx, profondeur + 1, profondeurMax, minFeuille, rng),
+    droite: construireArbre(X, y, poidsEx, droiteIdx, profondeur + 1, profondeurMax, minFeuille, rng),
+  };
+}
+
+export function entrainerRandomForest(X: number[][], y: number[], nbArbres = 80, equilibre = true): ModeleAjuste {
+  const rng = creerRng(42), n = X.length;
+  const poidsEx = equilibre ? poidsEquilibres(y) : new Array<number>(n).fill(1);
+  const arbres = Array.from({ length: nbArbres }, () =>
+    construireArbre(X, y, poidsEx, Array.from({ length: n }, () => Math.floor(rng() * n)), 0, 6, 4, rng)
+  );
+  return { type: "random_forest", arbres };
+}
+
+export function predireProba(modele: ModeleAjuste, x: number[]): number {
+  if (modele.type === "majoritaire") return modele.probabilite;
+  if (modele.type === "logistique") {
+    let z = modele.biais;
+    for (let j = 0; j < x.length; j++) z += modele.poids[j] * (j < modele.moyennes.length ? (x[j] - modele.moyennes[j]) / modele.ecarts[j] : x[j]);
+    return sigmoide(z);
+  }
+  let somme = 0;
+  for (const arbre of modele.arbres) {
+    let noeud = arbre;
+    while (!noeud.feuille && noeud.colonne !== undefined && noeud.seuil !== undefined) {
+      noeud = x[noeud.colonne] <= noeud.seuil ? noeud.gauche! : noeud.droite!;
+    }
+    somme += noeud.proba;
+  }
+  return somme / modele.arbres.length;
+}
+
+export function compterMatrice(y: number[], preds: number[]): MatriceConfusion {
+  let vp = 0, fp = 0, vn = 0, fn = 0;
+  for (let i = 0; i < y.length; i++) {
+    if (preds[i] === 1) { if (y[i] === 1) vp++; else fp++; }
+    else { if (y[i] === 0) vn++; else fn++; }
+  }
+  return { vp, fp, vn, fn };
+}
+
+export function exactitudeEquilibree(m: MatriceConfusion): number {
+  const sens = m.vp + m.fn > 0 ? m.vp / (m.vp + m.fn) : 0;
+  const spec = m.vn + m.fp > 0 ? m.vn / (m.vn + m.fp) : 0;
+  return (sens + spec) / 2;
+}
+
+export function calculerAuc(y: number[], probas: number[]): number | null {
+  const paires = y.map((label, i) => ({ label, score: probas[i] })).sort((a, b) => a.score - b.score);
+  const nbPos = paires.filter((p) => p.label === 1).length, nbNeg = paires.length - nbPos;
+  if (nbPos === 0 || nbNeg === 0) return null;
+  let sommeRangsPos = 0, i = 0;
+  while (i < paires.length) {
+    let j = i;
+    while (j < paires.length && paires[j].score === paires[i].score) j++;
+    const rangMoyen = (i + 1 + j) / 2;
+    for (let k = i; k < j; k++) if (paires[k].label === 1) sommeRangsPos += rangMoyen;
+    i = j;
+  }
+  return (sommeRangsPos - (nbPos * (nbPos + 1)) / 2) / (nbPos * nbNeg);
+}
+
+export function calculerCourbeRoc(y: number[], probas: number[]): PointRoc[] {
+  const nbPos = y.filter((v) => v === 1).length, nbNeg = y.length - nbPos;
+  if (nbPos === 0 || nbNeg === 0) return [{ fpr: 0, tpr: 0 }, { fpr: 1, tpr: 1 }];
+  return Array.from({ length: 26 }, (_, k) => {
+    const m = compterMatrice(y, probas.map((p) => (p >= k / 25 ? 1 : 0)));
+    return { fpr: m.fp / nbNeg, tpr: m.vp / nbPos };
+  }).sort((a, b) => a.fpr - b.fpr || a.tpr - b.tpr);
+}
+
+export function choisirSeuilEquilibre(yVal: number[], probasVal: number[]): number {
+  let meilleurSeuil = 0.5, meilleurScore = -1;
+  for (let k = 25; k <= 75; k++) {
+    const seuil = k / 100;
+    const score = exactitudeEquilibree(compterMatrice(yVal, probasVal.map((p) => (p >= seuil ? 1 : 0))));
+    if (score > meilleurScore + 1e-9) { meilleurScore = score; meilleurSeuil = seuil; }
+  }
+  return meilleurSeuil;
+}
+
 
 
