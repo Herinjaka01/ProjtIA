@@ -1,4 +1,3 @@
-// Responsable : Fifaliana
 // Page Cyclones : formulaire, validation, squelettes, résultat à droite et modale de retour.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
