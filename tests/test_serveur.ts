@@ -1,6 +1,7 @@
 // Responsable : Angelie
 // Tests automatises du pipeline serveur pour les 11 localites, 3 cibles et garde-fous.
 
+
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -43,6 +44,7 @@ function observationsTest(): ObservationMensuelle[] {
   }
   return lignes;
 }
+
 
 test("refuse les entrees impossibles", () => {
   assert.throws(
@@ -101,6 +103,7 @@ test("refuse les entrees impossibles", () => {
     /Mois/i
   );
 });
+
 
 test("le fichier lib/donnees.ts de Herinjaka ne contient aucun accent", () => {
   const ts = fs.readFileSync("lib/donnees.ts", "utf8");
