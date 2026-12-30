@@ -70,7 +70,7 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Prévision</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Prevision</h1>
         {!etat.pret && (
           <button type="button" onClick={ouvrirModeles} className="min-h-10 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover cursor-pointer">
             Entraîner
@@ -83,14 +83,14 @@ export default function VuePrediction({ etat, ouvrirModeles }: { etat: EtatServe
           <div className="space-y-4 rounded-lg border border-line bg-surface p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <div>
-                <label htmlFor="localite" className="block text-xs font-medium text-ink-muted">Localité</label>
+                <label htmlFor="localite" className="block text-xs font-medium text-ink-muted">Localite</label>
                 <select id="localite" value={localite} onChange={(e) => { setLocalite(e.target.value); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
                   {etat.localites.map((nom) => <option key={nom} value={nom}>{nom}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor="mois" className="block text-xs font-medium text-ink-muted">Mois</label>
-                <select id="mois" value={mois} onChange={(e) => { setMois(Number(e.target.value)); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
+                <select id="mois" value={moiss} onChange={(e) => { setMois(Number(e.target.value)); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
                   {etat.mois.map((nom, i) => <option key={nom} value={i + 1}>{nom}</option>)}
                 </select>
               </div>
