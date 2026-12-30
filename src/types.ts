@@ -36,3 +36,9 @@ export interface EtatCyclone {
   nb_points?: number; nb_vent_manquant?: number; nb_train?: number; nb_test?: number;
   nb_cyclones_train?: number; nb_cyclones_test?: number; taux_impact_test?: number;
 }
+
+export interface ResultatCyclone {
+  type_resultat: "ligne_droite" | "probabilite"; libelle: string; probabilite: number | null;
+  risque: "Faible" | "Modéré" | "Élevé" | null; vent_kt: number; distance_ville_km: number;
+  deplacement_km_12h: number; distance_min_droite_km: number; modele_utilise: string;
+}
