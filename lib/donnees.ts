@@ -1,5 +1,5 @@
 // Responsable : Herinjaka
-// preparation des donnees NASA POWER
+// preparation des donnees NASA POERW
 
 export const URL_NASA_POWER = "https://power.larc.nasa.gov/api/temporal/monthly/point";
 export const ANNEE_DEBUT = 1990;

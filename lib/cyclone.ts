@@ -1,5 +1,5 @@
 // Responsable : Fifaliana
-// Module IBTrACS SI v04r01, validation, split strict par cyclone et prediction.
+// Module IBTrACS SI v04r01, validation.
 
 import fs from "node:fs";
 import path from "node:path";

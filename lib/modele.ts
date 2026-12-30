@@ -1,5 +1,5 @@
 // Responsable : Angela
-// Entrainement comparatif multi-cibles.
+// Entrainement comparatif multi-cible.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -315,7 +315,7 @@ export function entrainerDepuisObservations(observations: ObservationMensuelle[]
     chaud: entrainerCible(train, test, "chaud"),
   };
 
- const xTest = test.map(encoderEntree);
+  const xTest = test.map(encoderEntree);
   const metriques_par_localite: Record<string, MetriquesLocalite> = {};
   for (const loc of NOMS_LOCALITES) {
     const idx = test.map((r, i) => (r.localite === loc ? i : -1)).filter((i) => i >= 0);

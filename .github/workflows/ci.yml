@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verifier:
+    name: Verification (lint, tests, build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Verifier les types TypeScript
+        run: npm run lint
+
+      - name: Lancer les tests unitaires
+        run: npx tsx --test tests/test_serveur.ts tests/test_cyclone.ts
+
+      - name: Construire le build de production
+        run: npm run build
