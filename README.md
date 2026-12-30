@@ -10,7 +10,9 @@ c'est une Application web pour estimer le risque climatique mensuel (deficit de 
 
 ## Technologies et versions
 
-Environnement verifie ici : Node.js `v22.24.0`, npm `10.9.9`.
+Environnement : 
+- Node.js `v22.24.0`
+- npm `10.9.9`.
 
 Dependances :
 - react `^19.0.1` pour l'interface
