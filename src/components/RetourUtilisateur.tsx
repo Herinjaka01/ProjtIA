@@ -89,3 +89,56 @@ export const SqueletteGraphique = () => (
     <Squelette className="mt-3 h-52 w-full" />
   </div>
 );
+
+export const SqueletteResultat = () => (
+  <div aria-busy="true" className="space-y-2.5 rounded-lg border border-line bg-surface p-5">
+    <Squelette className="h-7 w-52" />
+    <Squelette className="h-4 w-44" />
+  </div>
+);
+
+export function ModalRetour({ retour, onFermer }: { retour: EtatModalRetour; onFermer: () => void }) {
+  useEffect(() => {
+    if (!retour) return;
+    if (retour.type === "succes") { const t = setTimeout(onFermer, 3000); return () => clearTimeout(t); }
+    const auClavier = (e: KeyboardEvent) => { if (e.key === "Escape") onFermer(); };
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [retour, onFermer]);
+
+  if (!retour) return null;
+  const estSucces = retour.type === "succes";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 px-4 backdrop-blur-xs" onClick={estSucces ? undefined : onFermer}>
+      <div
+        role={estSucces ? "status" : "alertdialog"}
+        aria-live={estSucces ? "polite" : "assertive"}
+        aria-modal={estSucces ? undefined : "true"}
+        aria-labelledby="modal-retour-titre"
+        onClick={(e) => e.stopPropagation()}
+        className="boite-retour w-full max-w-xs rounded-lg border border-line bg-surface p-6 text-center"
+      >
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line">
+          <svg viewBox="0 0 36 36" className="h-7 w-7" fill="none" aria-hidden="true">
+            {estSucces ? (
+              <path d="M9 19l6 6 12-13" stroke="#1F5E3B" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="trace-symbole" />
+            ) : (
+              <>
+                <path d="M11 11l14 14" stroke="#17201A" strokeWidth="3" strokeLinecap="round" className="trace-symbole" />
+                <path d="M25 11L11 25" stroke="#17201A" strokeWidth="3" strokeLinecap="round" className="trace-symbole" />
+              </>
+            )}
+          </svg>
+        </div>
+        <p id="modal-retour-titre" className="mt-4 text-base font-semibold text-ink">{retour.message}</p>
+        {retour.detail && <p className="mt-1.5 text-sm text-ink-muted">{retour.detail}</p>}
+        {!estSucces && (
+          <button type="button" onClick={onFermer} autoFocus className="mt-5 min-h-10 w-full rounded-md border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas cursor-pointer">
+            Fermer
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
