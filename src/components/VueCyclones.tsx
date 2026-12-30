@@ -54,5 +54,86 @@ export default function VueCyclones() {
       setModal({ type: "erreur", message: "Calcul impossible", detail: "Impossible de joindre le serveur." });
     } finally { setEntrainement(false); }
   }
+ async function predire(e: FormEvent) {
+    e.preventDefault();
+    setResultat(null);
+    const { nombres, erreurs } = validerNombres(SPECS, valeurs);
+    if (Object.keys(erreurs).length > 0) { setErreursChamps(erreurs); return; }
+    setErreursChamps({});
+    setCalcul(true);
+    try {
+      const res = await fetch("/api/cyclone/predire", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ville, mois, ...nombres }),
+      });
+      const data = (await res.json()) as ResultatCyclone & { erreur?: string };
+      if (!res.ok) { setModal({ type: "erreur", message: "Calcul impossible", detail: data.erreur ?? "Erreur lors de la prévision cyclonique." }); return; }
+      setResultat(data);
+      setModal({ type: "succes", message: "Prévision prête" });
+    } catch {
+      setModal({ type: "erreur", message: "Calcul impossible", detail: "Impossible de contacter le serveur." });
+    } finally { setCalcul(false); }
+  }
 
+  if (chargementEtat) return <><SquelettePage /><ModalRetour retour={modal} onFermer={fermerModal} /></>;
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Cyclones</h1>
+        {etat && !etat.pret && (
+          <button type="button" onClick={lancerEntrainement} disabled={entrainement} className="min-h-11 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-60 cursor-pointer">
+            {entrainement ? "Calcul…" : "Entraîner IBTrACS"}
+          </button>
+        )}
+      </div>
+
+      {etat && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <form onSubmit={predire} noValidate className="space-y-4 lg:col-span-5">
+            <div className="space-y-4 rounded-lg border border-line bg-surface p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="cyc-ville" className="block text-xs font-medium text-ink-muted">Ville</label>
+                  <select id="cyc-ville" value={ville} onChange={(e) => { setVille(e.target.value); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink">
+                    {etat.localites.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="cyc-mois" className="block text-xs font-medium text-ink-muted">Mois</label>
+                  <select id="cyc-mois" value={mois} onChange={(e) => { setMois(Number(e.target.value)); setResultat(null); }} className="mt-1.5 min-h-11 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink">
+                    {etat.mois.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 border-t border-line pt-4 sm:grid-cols-2">
+                {SPECS.map((c) => (
+                  <ChampMesure key={c.id} id={c.id} label={c.label} unite={c.unite} pad={c.pad} min={c.min} max={c.max} value={valeurs[c.cle] ?? ""} onChange={(v) => modifierChamp(c.cle, v)} erreur={erreursChamps[c.cle]} />
+                ))}
+              </div>
+            </div>
+            <button type="submit" disabled={calcul || !etat.pret} className="min-h-12 w-full rounded-md bg-accent px-5 py-3 text-base font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer">
+              {calcul ? "Calcul…" : "Estimer le risque"}
+            </button>
+          </form>
+
+          <div aria-live="polite" className="lg:col-span-7">
+            {calcul && <SqueletteResultat />}
+            {!calcul && !resultat && <div className="rounded-lg border border-line bg-surface p-5 text-sm text-ink-muted">Aucun résultat</div>}
+            {!calcul && resultat && (
+              <div className="space-y-2 rounded-lg border border-line bg-surface p-5">
+                <p className="text-2xl font-bold tabular-nums text-accent">
+                  {resultat.type_resultat === "ligne_droite" || resultat.probabilite === null ? resultat.libelle : `${resultat.libelle} — ${fmt(resultat.probabilite * 100, 1)} %`}
+                </p>
+                <p className="text-sm tabular-nums text-ink">{fmt(resultat.vent_kt, 1)} nœuds · {fmt(resultat.distance_ville_km, 0)} km de {ville}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <ModalRetour retour={modal} onFermer={fermerModal} />
+    </section>
+  );
+}
 
