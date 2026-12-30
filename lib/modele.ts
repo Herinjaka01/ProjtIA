@@ -334,3 +334,40 @@ export function entrainerDepuisObservations(observations: ObservationMensuelle[]
     taux_deficit_test: cibles.deficit.taux_positif_test, date_entrainement: new Date().toISOString(),
   };
 }
+
+export async function entrainerEtSauvegarder(chemin = CHEMIN_MODELE_WEB): Promise<PaquetModele> {
+  const paquet = entrainerDepuisObservations(await telechargerDonneesNasa());
+  fs.mkdirSync(path.dirname(chemin), { recursive: true });
+  fs.writeFileSync(chemin, JSON.stringify(paquet), "utf8");
+  return paquet;
+}
+
+export function chargerModele(chemin = CHEMIN_MODELE_WEB): PaquetModele | null {
+  if (!fs.existsSync(chemin)) return null;
+  try {
+    const c = JSON.parse(fs.readFileSync(chemin, "utf8")) as Partial<PaquetModele>;
+    return c.cibles && c.seuils_chaleur && c.metriques_par_localite && c.historique_par_localite && typeof c.seuil_decision === "number"
+      ? (c as PaquetModele) : null;
+  } catch { return null; }
+}
+
+export function predire(entreesBrutes: Record<string, unknown>, paquet: PaquetModele) {
+  const entrees = validerEntrees(entreesBrutes);
+  const vecteur = encoderEntree(entrees);
+  const moisSuivant = entrees.mois === 12 ? 1 : entrees.mois + 1;
+  const normaleMm = obtenirNormale(paquet.normales, entrees.localite, moisSuivant);
+  const probDeficit = predireProba(paquet.cibles.deficit.modele, vecteur);
+  const probExces = predireProba(paquet.cibles.exces.modele, vecteur);
+  const probChaud = predireProba(paquet.cibles.chaud.modele, vecteur);
+  return {
+    risque: niveauRisque(probDeficit),
+    probabilite: probDeficit,
+    pluie_saisie_mm: entrees.pluie_m1,
+    normale_mois_actuel_mm: obtenirNormale(paquet.normales, entrees.localite, entrees.mois),
+    normale_mois_suivant_mm: normaleMm,
+    modele_utilise: paquet.cibles.deficit.nom_modele,
+    seuil_decision: paquet.cibles.deficit.seuil_decision,
+    exces_pluie: { risque: niveauRisque(probExces), probabilite: probExces, seuil_mm: normaleMm !== null ? normaleMm * SEUIL_EXCES : null, modele_utilise: paquet.cibles.exces.nom_modele },
+    mois_chaud: { risque: niveauRisque(probChaud), probabilite: probChaud, seuil_temp_c: obtenirValeurMensuelle(paquet.seuils_chaleur, entrees.localite, moisSuivant), modele_utilise: paquet.cibles.chaud.nom_modele },
+  };
+}
