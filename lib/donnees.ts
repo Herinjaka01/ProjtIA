@@ -56,3 +56,38 @@ export class ErreurNasaPower extends Error {
     this.name = "ErreurNasaPower";
   }
 }
+
+
+export function validerEntrees(brut: Record<string, unknown>): EntreesUtilisateur {
+  const { localite, mois } = brut;
+  if (typeof localite !== "string" || !(localite in LOCALITES)) {
+    throw new Error(`Localite invalide. Choisissez parmi : ${NOMS_LOCALITES.join(", ")}.`);
+  }
+  if (typeof mois !== "number" || !Number.isInteger(mois) || mois < 1 || mois > 12) {
+    throw new Error("Mois invalide. Indiquez un entier entre 1 et 12.");
+  }
+  const num: Record<string, number> = {};
+  for (const [cle, b] of Object.entries(BORNES_ENTREES)) {
+    const val = brut[cle];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      throw new Error(`Saisissez un nombre valide pour : ${b.libelle}.`);
+    }
+    if (val < b.min || val > b.max) {
+      throw new Error(`Corrigez la valeur de ${b.libelle} : elle doit etre comprise entre ${b.min} et ${b.max}.`);
+    }
+    num[cle] = val;
+  }
+  return {
+    localite, mois,
+    pluie_m1: num.pluie_m1, pluie_m2: num.pluie_m2, pluie_m3: num.pluie_m3,
+    temperature: num.temperature, humidite: num.humidite,
+  };
+}
+
+const cleNormale = (localite: string, mois: number) => `${localite}__${mois}`;
+const joursDansMois = (annee: number, mois: number) => new Date(Date.UTC(annee, mois, 0)).getUTCDate();
+
+function decalerDate(annee: number, mois: number, decalage: number): [number, number] {
+  const total = annee * 12 + (mois - 1) + decalage;
+  return [Math.floor(total / 12), (((total % 12) + 12) % 12) + 1];
+}
