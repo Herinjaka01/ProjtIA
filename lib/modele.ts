@@ -33,3 +33,20 @@ export interface PaquetModele {
   historique_par_localite: Record<string, PointPluieLocalite[]>;
   annee_coupure: number; nb_train: number; nb_test: number; taux_deficit_test: number; date_entrainement: string;
 }
+
+export const niveauRisque = (p: number): "Faible" | "Modéré" | "Élevé" =>
+  p >= SEUIL_RISQUE_ELEVE ? "Élevé" : p >= SEUIL_RISQUE_MODERE ? "Modéré" : "Faible";
+
+const sigmoide = (z: number) => 1 / (1 + Math.exp(-Math.max(-35, Math.min(35, z))));
+const giniPondere = (posW: number, totalW: number) => (totalW > 0 ? 2 * (posW / totalW) * (1 - posW / totalW) : 0);
+
+function creerRng(graine: number): () => number {
+  let etat = graine >>> 0;
+  return () => {
+    etat = (etat + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(etat ^ (etat >>> 15), 1 | etat);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
