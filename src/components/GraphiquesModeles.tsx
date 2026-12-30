@@ -51,3 +51,35 @@ export function GraphiquePluieLocalite({ localite, points, anneeCoupure }: { loc
   );
 }
 
+export function GraphiqueRoc({ metriques, titre = "Courbe ROC" }: { metriques: Record<string, MetriquesModele>; titre?: string }) {
+  const trace = (nom: string, couleur: string, tiret?: string) => {
+    const pts = metriques[nom]?.roc ?? [];
+    if (pts.length === 0) return null;
+    const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${(38 + p.fpr * 246).toFixed(1)},${(206 - p.tpr * 184).toFixed(1)}`).join(" ");
+    return <path key={nom} d={d} fill="none" stroke={couleur} strokeWidth="2.2" strokeDasharray={tiret} />;
+  };
+
+  return (
+    <div className="rounded-lg border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold text-ink">{titre}</h2>
+      <svg viewBox="0 0 304 236" role="img" aria-label={titre} className="mt-3 h-auto w-full">
+        <line x1="38" y1="22" x2="38" y2="206" stroke="#CBD5CE" />
+        <line x1="38" y1="206" x2="284" y2="206" stroke="#CBD5CE" />
+        <line x1="38" y1="206" x2="284" y2="22" stroke="#CBD5CE" strokeDasharray="4 4" />
+        <text x="161" y="230" textAnchor="middle" className="fill-[#4D5951] text-[10px]">Faux positifs</text>
+        <text x="12" y="114" textAnchor="middle" transform="rotate(-90 12 114)" className="fill-[#4D5951] text-[10px]">Vrais positifs</text>
+        <text x="32" y="209" textAnchor="end" className="fill-[#4D5951] text-[9px] tabular-nums">0</text>
+        <text x="32" y="118" textAnchor="end" className="fill-[#4D5951] text-[9px] tabular-nums">0,5</text>
+        <text x="32" y="26" textAnchor="end" className="fill-[#4D5951] text-[9px] tabular-nums">1</text>
+        <text x="284" y="218" textAnchor="end" className="fill-[#4D5951] text-[9px] tabular-nums">1</text>
+        {trace("Régression logistique", "#7A9E89", "5 3")}
+        {trace("Random Forest", "#1F5E3B")}
+      </svg>
+      <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-ink-muted">
+        <span>Trait plein : Random Forest</span>
+        <span>Tirets : Régression logistique</span>
+      </div>
+    </div>
+  );
+}
+
