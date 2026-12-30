@@ -66,3 +66,22 @@ export function poidsEquilibres(y: number[]): number[] {
   return y.map((v) => (v === 1 ? n / (2 * pos) : n / (2 * neg)));
 }
 
+export function standardiser(X: number[][], nbNum: number) {
+  const n = X.length, d = X[0].length;
+  const moyennes = new Array<number>(nbNum).fill(0);
+  const ecarts = new Array<number>(nbNum).fill(1);
+  for (let j = 0; j < nbNum; j++) {
+    let s = 0, v = 0;
+    for (let i = 0; i < n; i++) s += X[i][j];
+    moyennes[j] = s / n;
+    for (let i = 0; i < n; i++) v += (X[i][j] - moyennes[j]) ** 2;
+    const sd = Math.sqrt(v / n);
+    ecarts[j] = sd > 1e-8 ? sd : 1;
+  }
+  const Xs = X.map((l) => Array.from({ length: d }, (_, j) => (j < nbNum ? (l[j] - moyennes[j]) / ecarts[j] : l[j])));
+  return { Xs, moyennes, ecarts };
+}
+
+export function entrainerMajoritaire(y: number[]): ModeleAjuste {
+  return { type: "majoritaire", probabilite: y.reduce((a, b) => a + b, 0) / y.length >= 0.5 ? 1 : 0 };
+}
