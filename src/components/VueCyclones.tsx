@@ -117,7 +117,7 @@ export default function VueCyclones() {
             </button>
           </form>
 
-          <div aria-live="polite" className="lg:col-span-7">
+          <div aria-live="polite" className="lg:col-span-6">
             {calcul && <SqueletteResultat />}
             {!calcul && !resultat && <div className="rounded-lg border border-line bg-surface p-5 text-sm text-ink-muted">Aucun résultat</div>}
             {!calcul && resultat && (
