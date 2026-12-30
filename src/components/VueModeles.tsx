@@ -48,3 +48,34 @@ function TableScores({
     </div>
   );
 }
+
+export default function VueModeles({ etat, onEtatMisAJour }: { etat: EtatServeur; onEtatMisAJour: (e: EtatServeur) => void }) {
+  const [chargement, setChargement] = useState(false);
+  const [chargementCyclone, setChargementCyclone] = useState(true);
+  const [modal, setModal] = useState<EtatModalRetour>(null);
+  const [cyclone, setCyclone] = useState<EtatCyclone | null>(null);
+  const fermerModal = useCallback(() => setModal(null), []);
+
+  useEffect(() => {
+    let actif = true;
+    fetch("/api/cyclone/etat")
+      .then(async (res) => (res.ok ? ((await res.json()) as EtatCyclone) : null))
+      .then((data) => { if (actif && data) setCyclone(data); })
+      .catch(() => {})
+      .finally(() => { if (actif) setChargementCyclone(false); });
+    return () => { actif = false; };
+  }, []);
+
+  async function lancerEntrainement() {
+    setChargement(true);
+    try {
+      const res = await fetch("/api/entrainer", { method: "POST" });
+      const charge = (await res.json()) as EtatServeur & { erreur?: string };
+      if (!res.ok) { setModal({ type: "erreur", message: "Calcul impossible", detail: charge.erreur ?? "Échec de l'entraînement NASA POWER." }); return; }
+      onEtatMisAJour(charge);
+      setModal({ type: "succes", message: "Prévision prête" });
+    } catch {
+      setModal({ type: "erreur", message: "Calcul impossible", detail: "Impossible de joindre le serveur." });
+    } finally { setChargement(false); }
+  }
+
